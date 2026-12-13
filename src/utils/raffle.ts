@@ -75,6 +75,7 @@ export function applyDrawResult(
     decreeNumber: nextDecreeNumber,
     gameName: winner.gameName.trim(),
     ...(winner.bannerUrl ? { bannerUrl: winner.bannerUrl } : {}),
+    ...(winner.gameMeta ? { gameMeta: winner.gameMeta } : {}),
     personName: winner.personName.trim(),
     slotId: winner.id,
     activeSlotIndex: targetActiveSlot,
@@ -87,7 +88,7 @@ export function applyDrawResult(
   const nextSlots: MemberSlot[] = state.slots.map((slot) => {
     // 1. Vencedor: jogo sai da lista (espaço em branco) e peso vira 0
     if (slot.id === winner.id) {
-      const { bannerUrl: _removed, ...rest } = slot;
+      const { bannerUrl: _removed, gameMeta: _removedMeta, ...rest } = slot;
       return {
         ...rest,
         gameName: '',

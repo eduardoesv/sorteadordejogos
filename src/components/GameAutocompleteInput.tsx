@@ -4,6 +4,8 @@ import {
   searchGameSuggestions,
   type GameSuggestion,
 } from '../services/gameBanner';
+import type { GameMetadata } from '../types';
+import { PlatformIcons } from './PlatformIcons';
 
 interface GameAutocompleteInputProps {
   value: string;
@@ -12,7 +14,11 @@ interface GameAutocompleteInputProps {
   autoFocus?: boolean;
   className?: string;
   inputClassName?: string;
-  onChange: (gameName: string, bannerUrl?: string) => void;
+  onChange: (
+    gameName: string,
+    bannerUrl?: string,
+    meta?: GameMetadata
+  ) => void;
 }
 
 export function GameAutocompleteInput({
@@ -30,7 +36,6 @@ export function GameAutocompleteInput({
   const containerRef = useRef<HTMLDivElement>(null);
   const skipNextFetchRef = useRef(false);
 
-  // Fecha dropdown ao clicar fora
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
@@ -44,7 +49,7 @@ export function GameAutocompleteInput({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Debounce da busca de jogos
+  // Debounce de 450ms e minimo de 3 caracteres para economizar requisicoes da RAWG
   useEffect(() => {
     if (skipNextFetchRef.current) {
       skipNextFetchRef.current = false;
@@ -52,7 +57,7 @@ export function GameAutocompleteInput({
     }
 
     const trimmed = value.trim();
-    if (!open || trimmed.length < 2) {
+    if (!open || trimmed.length < 3) {
       setSuggestions([]);
       setLoading(false);
       return;
@@ -67,7 +72,7 @@ export function GameAutocompleteInput({
         setSuggestions(results);
         setLoading(false);
       }
-    }, 300);
+    }, 450);
 
     return () => {
       cancelled = true;
@@ -77,7 +82,7 @@ export function GameAutocompleteInput({
 
   const handleSelect = (item: GameSuggestion) => {
     skipNextFetchRef.current = true;
-    onChange(item.name, item.bannerUrl ?? '');
+    onChange(item.name, item.bannerUrl ?? '', item.meta);
     setOpen(false);
   };
 
@@ -89,14 +94,14 @@ export function GameAutocompleteInput({
           autoFocus={autoFocus}
           value={value}
           onFocus={() => {
-            if (value.trim().length >= 2) setOpen(true);
+            if (value.trim().length >= 3) setOpen(true);
           }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') setOpen(false);
           }}
           onChange={(e) => {
-            onChange(e.target.value, undefined);
-            setOpen(e.target.value.trim().length >= 2);
+            onChange(e.target.value, undefined, undefined);
+            setOpen(e.target.value.trim().length >= 3);
           }}
           placeholder={placeholder}
           className={`w-full pr-10 ${inputClassName}`}
@@ -117,7 +122,7 @@ export function GameAutocompleteInput({
         </div>
       </div>
 
-      {open && (loading || suggestions.length > 0 || value.trim().length >= 2) && (
+      {open && (loading || suggestions.length > 0 || value.trim().length >= 3) && (
         <div className="absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-xl border border-amber-500/30 bg-[#0d1527] shadow-2xl">
           {loading ? (
             <div className="flex items-center gap-2 px-3.5 py-3 text-xs text-slate-400">
@@ -160,9 +165,17 @@ export function GameAutocompleteInput({
                       <div className="truncate text-xs font-bold text-white">
                         {item.name}
                       </div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-400">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
+                        {item.meta?.platforms && item.meta.platforms.length > 0 && (
+                          <PlatformIcons
+                            platforms={item.meta.platforms}
+                            size="xs"
+                          />
+                        )}
                         {item.releasedYear && (
-                          <span className="font-mono-code">{item.releasedYear}</span>
+                          <span className="font-mono-code">
+                            {item.releasedYear}
+                          </span>
                         )}
                         <span className="rounded bg-slate-800 px-1.5 py-0.5 uppercase tracking-wider text-slate-300">
                           {item.source === 'rawg'

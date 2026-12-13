@@ -33,10 +33,11 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { DrawModal } from './components/DrawModal';
 import { GameAutocompleteInput } from './components/GameAutocompleteInput';
 import { ManualDecreeModal } from './components/ManualDecreeModal';
+import { ActiveGameMeta, PlatformIcons } from './components/PlatformIcons';
 import { ReviewModal } from './components/ReviewModal';
 import { SettingsModal } from './components/SettingsModal';
 import { UnlockModal } from './components/UnlockModal';
-import { fetchGameBanner } from './services/gameBanner';
+import { fetchGameDetails } from './services/gameBanner';
 import {
   isFirebaseConfigured,
   saveMinistryState,
@@ -45,6 +46,7 @@ import {
 import type {
   ActiveSlotIndex,
   DrawRecord,
+  GameMetadata,
   GameReview,
   MemberSlot,
   MinistrySettings,
@@ -111,6 +113,9 @@ export function App() {
   const [newPerson, setNewPerson] = useState('');
   const [newGame, setNewGame] = useState('');
   const [newGameBanner, setNewGameBanner] = useState('');
+  const [newGameMeta, setNewGameMeta] = useState<GameMetadata | undefined>(
+    undefined
+  );
   const [isAdding, setIsAdding] = useState(false);
 
   // Inline edit state
@@ -119,12 +124,18 @@ export function App() {
   const [editGame, setEditGame] = useState('');
   const [editWeight, setEditWeight] = useState('');
   const [editBannerUrl, setEditBannerUrl] = useState('');
+  const [editGameMeta, setEditGameMeta] = useState<GameMetadata | undefined>(
+    undefined
+  );
   const [fetchingEditBanner, setFetchingEditBanner] = useState(false);
 
   // Quick fill empty slot state
   const [fillingSlotId, setFillingSlotId] = useState<string | null>(null);
   const [quickGameName, setQuickGameName] = useState('');
   const [quickGameBanner, setQuickGameBanner] = useState('');
+  const [quickGameMeta, setQuickGameMeta] = useState<GameMetadata | undefined>(
+    undefined
+  );
   const [isQuickFilling, setIsQuickFilling] = useState(false);
 
   // Evita buscar banner repetidamente para o mesmo jogo ja consultado
@@ -147,20 +158,21 @@ export function App() {
     return unsubscribe;
   }, []);
 
-  // Preenche automaticamente banners de jogos ja cadastrados que ainda nao tenham bannerUrl
+  // Preenche automaticamente banners e metadados de jogos ja cadastrados (usando cache)
   useEffect(() => {
     if (!state) return;
 
     const missingSlots = state.slots.filter(
       (s) =>
         s.gameName.trim().length > 0 &&
-        !s.bannerUrl &&
+        (!s.bannerUrl || !s.gameMeta) &&
         !backfilledKeysRef.current.has(`slot:${s.id}:${s.gameName.trim()}`)
     );
+    const activeIdsSet = new Set(state.activeDecreeIds.filter(Boolean));
     const missingHistory = state.history.filter(
       (h) =>
         h.gameName.trim().length > 0 &&
-        !h.bannerUrl &&
+        (!h.bannerUrl || (activeIdsSet.has(h.id) && !h.gameMeta)) &&
         !backfilledKeysRef.current.has(`hist:${h.id}:${h.gameName.trim()}`)
     );
 
@@ -176,17 +188,33 @@ export function App() {
     let cancelled = false;
 
     (async () => {
-      const slotUpdates = new Map<string, string>();
-      const historyUpdates = new Map<string, string>();
+      const slotUpdates = new Map<
+        string,
+        { bannerUrl?: string; meta?: GameMetadata }
+      >();
+      const historyUpdates = new Map<
+        string,
+        { bannerUrl?: string; meta?: GameMetadata }
+      >();
 
       await Promise.all([
         ...missingSlots.map(async (s) => {
-          const url = await fetchGameBanner(s.gameName);
-          if (url) slotUpdates.set(s.id, url);
+          const details = await fetchGameDetails(s.gameName);
+          if (details.bannerUrl || details.meta) {
+            slotUpdates.set(s.id, {
+              bannerUrl: details.bannerUrl ?? undefined,
+              meta: details.meta,
+            });
+          }
         }),
         ...missingHistory.map(async (h) => {
-          const url = await fetchGameBanner(h.gameName);
-          if (url) historyUpdates.set(h.id, url);
+          const details = await fetchGameDetails(h.gameName);
+          if (details.bannerUrl || details.meta) {
+            historyUpdates.set(h.id, {
+              bannerUrl: details.bannerUrl ?? undefined,
+              meta: details.meta,
+            });
+          }
         }),
       ]);
 
@@ -199,16 +227,24 @@ export function App() {
 
       const updated: MinistryState = {
         ...current,
-        slots: current.slots.map((s) =>
-          slotUpdates.has(s.id) && !s.bannerUrl
-            ? { ...s, bannerUrl: slotUpdates.get(s.id) }
-            : s
-        ),
-        history: current.history.map((h) =>
-          historyUpdates.has(h.id) && !h.bannerUrl
-            ? { ...h, bannerUrl: historyUpdates.get(h.id) }
-            : h
-        ),
+        slots: current.slots.map((s) => {
+          const upd = slotUpdates.get(s.id);
+          if (!upd) return s;
+          return {
+            ...s,
+            ...(!s.bannerUrl && upd.bannerUrl ? { bannerUrl: upd.bannerUrl } : {}),
+            ...(!s.gameMeta && upd.meta ? { gameMeta: upd.meta } : {}),
+          };
+        }),
+        history: current.history.map((h) => {
+          const upd = historyUpdates.get(h.id);
+          if (!upd) return h;
+          return {
+            ...h,
+            ...(!h.bannerUrl && upd.bannerUrl ? { bannerUrl: upd.bannerUrl } : {}),
+            ...(!h.gameMeta && upd.meta ? { gameMeta: upd.meta } : {}),
+          };
+        }),
       };
 
       setState(updated);
@@ -329,17 +365,20 @@ export function App() {
 
     setIsAdding(true);
     try {
-      const bannerUrl = newGameBanner
-        ? newGameBanner
-        : gameTrim
-          ? await fetchGameBanner(gameTrim)
-          : null;
+      let bannerUrl: string | null = newGameBanner || null;
+      let gameMeta = newGameMeta;
+      if (gameTrim && (!bannerUrl || !gameMeta)) {
+        const details = await fetchGameDetails(gameTrim);
+        if (!bannerUrl && details.bannerUrl) bannerUrl = details.bannerUrl;
+        if (!gameMeta && details.meta) gameMeta = details.meta;
+      }
       const latest = stateRef.current ?? state;
       const slot: MemberSlot = {
         id: crypto.randomUUID(),
         personName: personTrim,
         gameName: gameTrim,
         ...(bannerUrl ? { bannerUrl } : {}),
+        ...(gameMeta ? { gameMeta } : {}),
         weight: 1,
         createdAt: Date.now(),
       };
@@ -351,6 +390,7 @@ export function App() {
       setNewPerson('');
       setNewGame('');
       setNewGameBanner('');
+      setNewGameMeta(undefined);
     } finally {
       setIsAdding(false);
     }
@@ -363,18 +403,21 @@ export function App() {
     setEditGame(slot.gameName);
     setEditWeight(String(slot.weight));
     setEditBannerUrl(slot.bannerUrl ?? '');
+    setEditGameMeta(slot.gameMeta);
   };
 
   const handleRefreshEditBanner = async () => {
     const trimmed = editGame.trim();
     if (!trimmed) {
       setEditBannerUrl('');
+      setEditGameMeta(undefined);
       return;
     }
     setFetchingEditBanner(true);
     try {
-      const url = await fetchGameBanner(trimmed);
-      setEditBannerUrl(url ?? '');
+      const details = await fetchGameDetails(trimmed);
+      setEditBannerUrl(details.bannerUrl ?? '');
+      if (details.meta) setEditGameMeta(details.meta);
     } finally {
       setFetchingEditBanner(false);
     }
@@ -393,16 +436,24 @@ export function App() {
         : 1;
 
     let finalBanner = editBannerUrl.trim();
+    let finalMeta = editGameMeta;
     const gameChanged = gameTrim !== slot.gameName.trim();
 
     if (!gameTrim) {
       finalBanner = '';
-    } else if (gameChanged && finalBanner === (slot.bannerUrl ?? '')) {
-      const fetched = await fetchGameBanner(gameTrim);
-      finalBanner = fetched ?? '';
-    } else if (!finalBanner) {
-      const fetched = await fetchGameBanner(gameTrim);
-      finalBanner = fetched ?? '';
+      finalMeta = undefined;
+    } else if (
+      (gameChanged && finalBanner === (slot.bannerUrl ?? '')) ||
+      !finalBanner ||
+      !finalMeta
+    ) {
+      const details = await fetchGameDetails(gameTrim);
+      if (gameChanged || !finalBanner) {
+        finalBanner = details.bannerUrl ?? finalBanner;
+      }
+      if (gameChanged || !finalMeta) {
+        finalMeta = details.meta ?? finalMeta;
+      }
     }
 
     const latest = stateRef.current ?? state;
@@ -410,13 +461,14 @@ export function App() {
       ...latest,
       slots: latest.slots.map((s) => {
         if (s.id !== slot.id) return s;
-        const { bannerUrl: _old, ...rest } = s;
+        const { bannerUrl: _old, gameMeta: _oldMeta, ...rest } = s;
         return {
           ...rest,
           personName: personTrim,
           gameName: gameTrim,
           weight: safeWeight,
           ...(finalBanner ? { bannerUrl: finalBanner } : {}),
+          ...(finalMeta ? { gameMeta: finalMeta } : {}),
         };
       }),
     });
@@ -431,26 +483,32 @@ export function App() {
 
     setIsQuickFilling(true);
     try {
-      const bannerUrl = quickGameBanner
-        ? quickGameBanner
-        : await fetchGameBanner(trimmed);
+      let bannerUrl: string | null = quickGameBanner || null;
+      let gameMeta = quickGameMeta;
+      if (!bannerUrl || !gameMeta) {
+        const details = await fetchGameDetails(trimmed);
+        if (!bannerUrl && details.bannerUrl) bannerUrl = details.bannerUrl;
+        if (!gameMeta && details.meta) gameMeta = details.meta;
+      }
       const latest = stateRef.current ?? state;
 
       await persistState({
         ...latest,
         slots: latest.slots.map((s) => {
           if (s.id !== slotId) return s;
-          const { bannerUrl: _old, ...rest } = s;
+          const { bannerUrl: _old, gameMeta: _oldMeta, ...rest } = s;
           return {
             ...rest,
             gameName: trimmed,
             ...(bannerUrl ? { bannerUrl } : {}),
+            ...(gameMeta ? { gameMeta } : {}),
           };
         }),
       });
       setFillingSlotId(null);
       setQuickGameName('');
       setQuickGameBanner('');
+      setQuickGameMeta(undefined);
     } finally {
       setIsQuickFilling(false);
     }
@@ -572,7 +630,7 @@ export function App() {
     <div className="min-h-screen pb-16">
       {/* Top Institutional Bar */}
       <header className="sticky top-0 z-30 border-b border-amber-500/15 bg-[#090e1a]/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 shadow-lg shadow-amber-500/20">
               <Landmark className="h-5 w-5" />
@@ -647,7 +705,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 pt-6 sm:px-6">
+      <main className="mx-auto max-w-[1440px] space-y-6 px-4 pt-6 sm:px-6">
         {syncError && (
           <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200">
             {syncError}
@@ -868,6 +926,7 @@ export function App() {
                       <div className="font-mono-code mt-1.5 text-[11px] text-slate-400">
                         {formatDateBR(decree.drawnAt)} → {expiresAt}
                       </div>
+                      <ActiveGameMeta meta={decree.gameMeta} />
                     </div>
 
                     {isUnlocked && (
@@ -899,10 +958,10 @@ export function App() {
           </div>
         </section>
 
-        {/* Main Content: Pauta de Jogos (8 cols) + Diário Oficial compacto (4 cols) */}
+        {/* Main Content: Pauta de Jogos (9 cols) + Diário Oficial compacto (3 cols) */}
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Left Column: Pauta de Jogos */}
-          <section className="space-y-4 lg:col-span-8">
+          <section className="space-y-4 lg:col-span-9">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Gamepad2 className="h-5 w-5 text-amber-400" />
@@ -971,13 +1030,14 @@ export function App() {
                     placeholder="Digite o jogo e escolha da lista..."
                     className="sm:col-span-5"
                     inputClassName="rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-amber-400"
-                    onChange={(name, banner) => {
+                    onChange={(name, banner, meta) => {
                       setNewGame(name);
                       if (banner !== undefined) {
                         setNewGameBanner(banner);
                       } else {
                         setNewGameBanner('');
                       }
+                      setNewGameMeta(meta);
                     }}
                   />
                   <button
@@ -1013,7 +1073,7 @@ export function App() {
               <div
                 className={
                   slotsViewMode === 'grid'
-                    ? 'grid gap-3 sm:grid-cols-2'
+                    ? 'grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4'
                     : 'space-y-3'
                 }
               >
@@ -1031,7 +1091,7 @@ export function App() {
                       key={slot.id}
                       className={`rounded-2xl border transition ${
                         isEditing && slotsViewMode === 'grid'
-                          ? 'sm:col-span-2'
+                          ? 'col-span-full'
                           : ''
                       } ${isGrid ? 'flex flex-col overflow-hidden' : 'p-4'} ${
                         isEmpty
@@ -1064,10 +1124,13 @@ export function App() {
                                 selectedBannerUrl={editBannerUrl}
                                 placeholder="Digite para buscar ou deixe em branco"
                                 inputClassName="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-400"
-                                onChange={(name, banner) => {
+                                onChange={(name, banner, meta) => {
                                   setEditGame(name);
                                   if (banner !== undefined) {
                                     setEditBannerUrl(banner);
+                                  }
+                                  if (meta !== undefined) {
+                                    setEditGameMeta(meta);
                                   }
                                 }}
                               />
@@ -1136,7 +1199,7 @@ export function App() {
                       ) : isGrid ? (
                         <>
                           {/* Card em modo GRADE */}
-                          <div className="relative h-28 w-full overflow-hidden bg-slate-900">
+                          <div className="relative h-24 w-full overflow-hidden bg-slate-900">
                             {!isEmpty && slot.bannerUrl ? (
                               <img
                                 src={slot.bannerUrl}
@@ -1189,7 +1252,7 @@ export function App() {
                             </div>
                           </div>
 
-                          <div className="flex flex-1 flex-col justify-between p-3.5">
+                          <div className="flex flex-1 flex-col justify-between p-3">
                             <div>
                               <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
                                 {slot.personName}
@@ -1209,13 +1272,14 @@ export function App() {
                                       selectedBannerUrl={quickGameBanner}
                                       placeholder={`Buscar jogo de ${slot.personName}...`}
                                       inputClassName="rounded-lg border border-amber-400/50 bg-slate-900 px-2.5 py-1.5 text-xs text-white outline-none"
-                                      onChange={(name, banner) => {
+                                      onChange={(name, banner, meta) => {
                                         setQuickGameName(name);
                                         if (banner !== undefined) {
                                           setQuickGameBanner(banner);
                                         } else {
                                           setQuickGameBanner('');
                                         }
+                                        setQuickGameMeta(meta);
                                       }}
                                     />
                                     <div className="flex gap-1.5">
@@ -1264,9 +1328,19 @@ export function App() {
                                   </div>
                                 )
                               ) : (
-                                <h3 className="mt-0.5 truncate text-sm font-bold text-white">
-                                  {slot.gameName}
-                                </h3>
+                                <>
+                                  <h3 className="mt-0.5 truncate text-sm font-bold text-white">
+                                    {slot.gameName}
+                                  </h3>
+                                  {slot.gameMeta?.platforms &&
+                                    slot.gameMeta.platforms.length > 0 && (
+                                      <PlatformIcons
+                                        platforms={slot.gameMeta.platforms}
+                                        size="xs"
+                                        className="mt-1.5"
+                                      />
+                                    )}
+                                </>
                               )}
                             </div>
 
@@ -1352,13 +1426,14 @@ export function App() {
                                         placeholder={`Buscar novo jogo de ${slot.personName}...`}
                                         className="min-w-[200px] flex-1"
                                         inputClassName="rounded-lg border border-amber-400/50 bg-slate-900 px-3 py-1.5 text-sm text-white outline-none"
-                                        onChange={(name, banner) => {
+                                        onChange={(name, banner, meta) => {
                                           setQuickGameName(name);
                                           if (banner !== undefined) {
                                             setQuickGameBanner(banner);
                                           } else {
                                             setQuickGameBanner('');
                                           }
+                                          setQuickGameMeta(meta);
                                         }}
                                       />
                                       <button
@@ -1405,9 +1480,18 @@ export function App() {
                                     </div>
                                   )
                                 ) : (
-                                  <h3 className="mt-1 truncate text-base font-bold text-white">
-                                    {slot.gameName}
-                                  </h3>
+                                  <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                                    <h3 className="truncate text-base font-bold text-white">
+                                      {slot.gameName}
+                                    </h3>
+                                    {slot.gameMeta?.platforms &&
+                                      slot.gameMeta.platforms.length > 0 && (
+                                        <PlatformIcons
+                                          platforms={slot.gameMeta.platforms}
+                                          size="xs"
+                                        />
+                                      )}
+                                  </div>
                                 )}
                               </div>
                             </div>
@@ -1492,8 +1576,8 @@ export function App() {
             </div>
           </section>
 
-          {/* Right Column: Diário Oficial compacto (4 cols) */}
-          <section className="space-y-3 lg:col-span-4">
+          {/* Right Column: Diário Oficial compacto (3 cols) */}
+          <section className="space-y-3 lg:col-span-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <History className="h-5 w-5 text-amber-400" />

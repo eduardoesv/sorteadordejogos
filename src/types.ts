@@ -2,11 +2,31 @@ export type WeightStep = 0.5 | 1;
 
 export type ActiveSlotIndex = 0 | 1;
 
+export type PlatformSlug =
+  | 'pc'
+  | 'playstation'
+  | 'xbox'
+  | 'nintendo'
+  | 'mac'
+  | 'linux'
+  | 'ios'
+  | 'android';
+
+export interface GameMetadata {
+  platforms?: PlatformSlug[];
+  genres?: string[];
+  metacritic?: number | null;
+  communityRating?: number | null; // 0 a 5 da comunidade RAWG
+  estimatedPlaytime?: number | null; // horas medias (RAWG)
+  releasedYear?: string;
+}
+
 export interface MemberSlot {
   id: string;
   personName: string;
   gameName: string; // vazio ("") quando sorteado e aguardando novo jogo
   bannerUrl?: string; // banner automatico do jogo (Steam / CheapShark / Wikipedia)
+  gameMeta?: GameMetadata;
   weight: number; // inicia em 1; vira 0 apos sorteio; pula para 1 no sorteio seguinte; cresce +weightStep
   createdAt: number;
 }
@@ -25,6 +45,7 @@ export interface DrawRecord {
   decreeNumber: number;
   gameName: string;
   bannerUrl?: string;
+  gameMeta?: GameMetadata;
   personName: string;
   slotId: string;
   activeSlotIndex?: ActiveSlotIndex; // qual das 2 vagas em vigor recebeu este sorteio (0 ou 1)
