@@ -103,60 +103,70 @@ export function PlatformIcons({
   );
 }
 
-interface ActiveGameMetaProps {
-  meta?: GameMetadata;
+export function MetacriticBadge({ score }: { score?: number | null }) {
+  if (score == null) return null;
+
+  const colorClass =
+    score >= 75
+      ? 'border-emerald-400/70 bg-emerald-500/90 text-slate-950'
+      : score >= 50
+        ? 'border-amber-300/70 bg-amber-400/90 text-slate-950'
+        : 'border-rose-400/70 bg-rose-500/90 text-white';
+
+  return (
+    <div
+      title={`Nota Metacritic: ${score}`}
+      className={`flex h-10 min-w-[2.5rem] flex-col items-center justify-center rounded-lg border px-1.5 shadow-lg backdrop-blur-sm ${colorClass}`}
+    >
+      <span className="text-[8px] font-extrabold uppercase leading-none tracking-wider opacity-80">
+        MC
+      </span>
+      <span className="font-mono-code text-sm font-black leading-tight">
+        {score}
+      </span>
+    </div>
+  );
 }
 
-export function ActiveGameMeta({ meta }: ActiveGameMetaProps) {
+interface ActiveGameMetaProps {
+  meta?: GameMetadata;
+  align?: 'left' | 'right';
+}
+
+export function ActiveGameMeta({ meta, align = 'right' }: ActiveGameMetaProps) {
   if (!meta) return null;
 
   const hasAny =
     (meta.platforms && meta.platforms.length > 0) ||
     (meta.genres && meta.genres.length > 0) ||
-    meta.metacritic != null ||
     meta.communityRating != null ||
     meta.estimatedPlaytime != null ||
     Boolean(meta.releasedYear);
 
   if (!hasAny) return null;
 
-  const mcColor =
-    meta.metacritic != null
-      ? meta.metacritic >= 75
-        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-        : meta.metacritic >= 50
-          ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-          : 'border-rose-500/40 bg-rose-500/15 text-rose-300'
-      : '';
+  const alignClass = align === 'right' ? 'sm:items-end sm:justify-end' : '';
+  const justifyClass = align === 'right' ? 'sm:justify-end' : '';
 
   return (
-    <div className="mt-2.5 space-y-2 border-t border-white/10 pt-2.5">
-      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+    <div className={`flex flex-col gap-2 ${alignClass}`}>
+      <div className={`flex flex-wrap items-center gap-2 text-[11px] ${justifyClass}`}>
         {meta.platforms && meta.platforms.length > 0 && (
           <PlatformIcons platforms={meta.platforms} size="sm" />
         )}
 
         {meta.releasedYear && (
-          <span className="font-mono-code rounded bg-slate-800/90 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+          <span className="font-mono-code rounded-md bg-slate-800/90 px-2 py-0.5 text-[11px] font-semibold text-slate-200 ring-1 ring-white/5">
             {meta.releasedYear}
-          </span>
-        )}
-
-        {meta.metacritic != null && (
-          <span
-            title="Nota Metacritic"
-            className={`font-mono-code rounded border px-1.5 py-0.5 text-[10px] font-extrabold ${mcColor}`}
-          >
-            MC {meta.metacritic}
           </span>
         )}
 
         {meta.communityRating != null && (
           <span
             title="Nota média da comunidade RAWG (0 a 5)"
-            className="font-mono-code inline-flex items-center gap-0.5 rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
+            className="font-mono-code inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-300 ring-1 ring-amber-500/20"
           >
-            <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
             {meta.communityRating.toFixed(1)}/5
           </span>
         )}
@@ -164,19 +174,19 @@ export function ActiveGameMeta({ meta }: ActiveGameMetaProps) {
         {meta.estimatedPlaytime != null && (
           <span
             title="Tempo médio estimado (RAWG)"
-            className="font-mono-code inline-flex items-center gap-0.5 rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300"
+            className="font-mono-code inline-flex items-center gap-1 rounded-md bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300 ring-1 ring-sky-500/20"
           >
-            <Clock className="h-2.5 w-2.5" />~{meta.estimatedPlaytime}h
+            <Clock className="h-3 w-3" />~{meta.estimatedPlaytime}h
           </span>
         )}
       </div>
 
       {meta.genres && meta.genres.length > 0 && (
-        <div className="flex flex-wrap gap-1">
+        <div className={`flex flex-wrap gap-1.5 ${justifyClass}`}>
           {meta.genres.map((genre) => (
             <span
               key={genre}
-              className="rounded-md bg-slate-800/80 px-2 py-0.5 text-[10px] font-medium text-slate-300"
+              className="rounded-md border border-slate-700/80 bg-slate-800/75 px-2 py-0.5 text-[10px] font-medium text-slate-300"
             >
               {genre}
             </span>

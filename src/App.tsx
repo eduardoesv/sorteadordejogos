@@ -33,7 +33,11 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { DrawModal } from './components/DrawModal';
 import { GameAutocompleteInput } from './components/GameAutocompleteInput';
 import { ManualDecreeModal } from './components/ManualDecreeModal';
-import { ActiveGameMeta, PlatformIcons } from './components/PlatformIcons';
+import {
+  ActiveGameMeta,
+  MetacriticBadge,
+  PlatformIcons,
+} from './components/PlatformIcons';
 import { ReviewModal } from './components/ReviewModal';
 import { SettingsModal } from './components/SettingsModal';
 import { UnlockModal } from './components/UnlockModal';
@@ -873,7 +877,7 @@ export function App() {
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0e1629] via-[#0e1629]/25 to-transparent" />
 
-                    <div className="absolute inset-x-3 top-2.5 flex items-center justify-between gap-2">
+                    <div className="absolute inset-x-3 top-2.5 flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
                           className={`font-mono-code rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm ${
@@ -894,16 +898,19 @@ export function App() {
                         )}
                       </div>
 
-                      {isUnlocked && (
-                        <button
-                          type="button"
-                          onClick={() => handleClearActiveSlot(slotIndex)}
-                          title={`Liberar Vaga ${slotIndex + 1}`}
-                          className="rounded-md bg-slate-950/70 p-1 text-slate-300 backdrop-blur-sm transition hover:bg-rose-600 hover:text-white"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      )}
+                      <div className="flex items-start gap-1.5">
+                        <MetacriticBadge score={decree.gameMeta?.metacritic} />
+                        {isUnlocked && (
+                          <button
+                            type="button"
+                            onClick={() => handleClearActiveSlot(slotIndex)}
+                            title={`Liberar Vaga ${slotIndex + 1}`}
+                            className="rounded-md bg-slate-950/75 p-1.5 text-slate-300 backdrop-blur-sm transition hover:bg-rose-600 hover:text-white"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     <span className="font-mono-code absolute bottom-2 right-3 rounded bg-slate-950/75 px-2 py-0.5 text-[10px] font-semibold text-slate-200 backdrop-blur-sm">
@@ -913,20 +920,25 @@ export function App() {
 
                   {/* Details */}
                   <div className="flex flex-1 flex-col justify-between p-4">
-                    <div>
-                      <h3 className="truncate text-lg font-extrabold tracking-tight text-white">
-                        {decree.gameName}
-                      </h3>
-                      <p className="mt-0.5 text-xs text-slate-300">
-                        Indicado por{' '}
-                        <strong className="text-amber-300">
-                          {decree.personName}
-                        </strong>
-                      </p>
-                      <div className="font-mono-code mt-1.5 text-[11px] text-slate-400">
-                        {formatDateBR(decree.drawnAt)} → {expiresAt}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="truncate text-lg font-extrabold tracking-tight text-white">
+                          {decree.gameName}
+                        </h3>
+                        <p className="mt-0.5 text-xs text-slate-300">
+                          Indicado por{' '}
+                          <strong className="text-amber-300">
+                            {decree.personName}
+                          </strong>
+                        </p>
+                        <div className="font-mono-code mt-1.5 text-[11px] text-slate-400">
+                          {formatDateBR(decree.drawnAt)} → {expiresAt}
+                        </div>
                       </div>
-                      <ActiveGameMeta meta={decree.gameMeta} />
+
+                      <div className="shrink-0">
+                        <ActiveGameMeta meta={decree.gameMeta} align="right" />
+                      </div>
                     </div>
 
                     {isUnlocked && (
