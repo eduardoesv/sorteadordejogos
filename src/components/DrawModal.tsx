@@ -66,6 +66,7 @@ export function DrawModal({
     eligible[0] ?? null
   );
   const [finalRecord, setFinalRecord] = useState<DrawRecord | null>(null);
+  const [clearedDuplicates, setClearedDuplicates] = useState<string[]>([]);
   const [error, setError] = useState('');
   const timeoutRef = useRef<number | null>(null);
 
@@ -83,7 +84,7 @@ export function DrawModal({
     setPhase('spinning');
 
     const winner = pickWeightedWinner(eligible);
-    const { nextState, record } = applyDrawResult(
+    const { nextState, record, clearedDuplicateNames } = applyDrawResult(
       state,
       winner.id,
       targetSlot,
@@ -107,6 +108,7 @@ export function DrawModal({
         onCommitDraw(nextState)
           .then(() => {
             setFinalRecord(record);
+            setClearedDuplicates(clearedDuplicateNames);
             setPhase('result');
             confetti({
               particleCount: 95,
@@ -382,11 +384,21 @@ export function DrawModal({
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 text-xs text-slate-300">
-              A vaga de <strong className="text-white">{finalRecord.personName}</strong>{' '}
-              ficou em branco para um novo jogo e entrou em recesso (
-              <strong className="text-amber-300">peso 0</strong>) para o próximo
-              sorteio. A outra vaga em vigor permaneceu inalterada.
+            <div className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 text-xs text-slate-300">
+              <p>
+                A vaga de{' '}
+                <strong className="text-white">{finalRecord.personName}</strong>{' '}
+                ficou em branco para um novo jogo e entrou em recesso (
+                <strong className="text-amber-300">peso 0</strong>) para o
+                próximo sorteio. A outra vaga em vigor permaneceu inalterada.
+              </p>
+              {clearedDuplicates.length > 0 && (
+                <p className="text-amber-200">
+                  Também tinham esse mesmo jogo e precisam escolher outro (sem
+                  entrar em recesso):{' '}
+                  <strong>{clearedDuplicates.join(', ')}</strong>.
+                </p>
+              )}
             </div>
 
             <div className="flex justify-end">

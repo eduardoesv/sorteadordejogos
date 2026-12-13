@@ -42,9 +42,20 @@ export function pickWeightedWinner(eligibleSlots: MemberSlot[]): MemberSlot {
   return eligibleSlots[eligibleSlots.length - 1];
 }
 
+function normalizeGameName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
 /**
  * Aplica as regras oficiais do Ministério após escolher um vencedor:
  * - Vencedor: jogo sai da lista (fica espaço em branco) e peso vai para 0.
+ * - Outras pessoas que também indicaram o mesmo jogo sorteado: jogo sai da lista
+ *   para escolherem outro, MAS não entram em recesso (peso segue a regra normal).
  * - Quem estava com peso 0 (recesso do sorteio anterior): peso pula para 1.
  * - Demais elegíveis (tinham jogo e peso > 0, mas não foram sorteados): peso aumenta em +weightStep.
  * - Quem estava com vaga vazia e peso > 0: mantém o peso atual (não ganha bônus sem jogo).
@@ -54,12 +65,15 @@ export function applyDrawResult(
   winnerId: string,
   targetActiveSlot: ActiveSlotIndex,
   drawnAtDate: Date = new Date()
-): { nextState: MinistryState; record: DrawRecord } {
+): { nextState: MinistryState; record: DrawRecord; clearedDuplicateNames: string[] } {
   const eligible = getEligibleSlots(state.slots);
   const winner = eligible.find((s) => s.id === winnerId);
   if (!winner) {
     throw new Error('Vencedor inválido ou inelegível para o sorteio.');
   }
+
+  const normalizedWinnerGame = normalizeGameName(winner.gameName);
+  const clearedDuplicateNames: string[] = [];
 
   const totalWeight = eligible.reduce((sum, s) => sum + s.weight, 0);
   const chancePercent = totalWeight > 0 ? (winner.weight / totalWeight) * 100 : 0;
@@ -96,24 +110,31 @@ export function applyDrawResult(
       };
     }
 
-    // 2. Quem estava em recesso (peso 0): no sorteio seguinte pula para 1
+    const hadSameGame =
+      slot.gameName.trim().length > 0 &&
+      normalizeGameName(slot.gameName) === normalizedWinnerGame;
+
+    let nextWeight = slot.weight;
     if (slot.weight === 0) {
+      nextWeight = 1;
+    } else if (slot.gameName.trim().length > 0 && slot.weight > 0) {
+      nextWeight = Number((slot.weight + step).toFixed(2));
+    }
+
+    if (hadSameGame) {
+      clearedDuplicateNames.push(slot.personName);
+      const { bannerUrl: _removed, gameMeta: _removedMeta, ...rest } = slot;
       return {
-        ...slot,
-        weight: 1,
+        ...rest,
+        gameName: '',
+        weight: nextWeight,
       };
     }
 
-    // 3. Quem participou com jogo preenchido e não foi sorteado: soma +weightStep
-    if (slot.gameName.trim().length > 0 && slot.weight > 0) {
-      return {
-        ...slot,
-        weight: Number((slot.weight + step).toFixed(2)),
-      };
-    }
-
-    // 4. Vaga vazia com peso > 0: permanece igual até preencher um jogo
-    return slot;
+    return {
+      ...slot,
+      weight: nextWeight,
+    };
   });
 
   const nextActiveDecreeIds: [string | null, string | null] = [
@@ -130,7 +151,7 @@ export function applyDrawResult(
     updatedAt: Date.now(),
   };
 
-  return { nextState, record };
+  return { nextState, record, clearedDuplicateNames };
 }
 
 export function formatWeight(weight: number): string {
