@@ -132,7 +132,6 @@ export function ActiveGameTopMeta({ meta }: { meta?: GameMetadata }) {
   if (!meta) return null;
 
   const hasAny =
-    (meta.platforms && meta.platforms.length > 0) ||
     meta.communityRating != null ||
     meta.estimatedPlaytime != null ||
     Boolean(meta.releasedYear);
@@ -140,11 +139,7 @@ export function ActiveGameTopMeta({ meta }: { meta?: GameMetadata }) {
   if (!hasAny) return null;
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 text-[11px]">
-      {meta.platforms && meta.platforms.length > 0 && (
-        <PlatformIcons platforms={meta.platforms} size="sm" />
-      )}
-
+    <div className="flex shrink-0 items-center justify-end gap-1.5 text-[11px]">
       {meta.releasedYear && (
         <span className="font-mono-code rounded-md bg-slate-800/90 px-2 py-0.5 text-[11px] font-semibold leading-tight text-slate-200 ring-1 ring-white/5">
           {meta.releasedYear}
