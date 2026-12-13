@@ -1,0 +1,194 @@
+import type {
+  ActiveSlotIndex,
+  DrawRecord,
+  MemberSlot,
+  MinistryState,
+  WeightStep,
+} from '../types';
+
+export function isSlotEligible(slot: MemberSlot): boolean {
+  return slot.gameName.trim().length > 0 && slot.weight > 0;
+}
+
+export function getEligibleSlots(slots: MemberSlot[]): MemberSlot[] {
+  return slots.filter(isSlotEligible);
+}
+
+export function getTotalEligibleWeight(slots: MemberSlot[]): number {
+  return getEligibleSlots(slots).reduce((acc, s) => acc + s.weight, 0);
+}
+
+export function getSlotChancePercent(slot: MemberSlot, slots: MemberSlot[]): number {
+  if (!isSlotEligible(slot)) return 0;
+  const total = getTotalEligibleWeight(slots);
+  if (total <= 0) return 0;
+  return (slot.weight / total) * 100;
+}
+
+/**
+ * Seleciona um vencedor ponderado pelo peso atual de cada vaga elegível.
+ */
+export function pickWeightedWinner(eligibleSlots: MemberSlot[]): MemberSlot {
+  const totalWeight = eligibleSlots.reduce((sum, s) => sum + s.weight, 0);
+  let random = Math.random() * totalWeight;
+
+  for (const slot of eligibleSlots) {
+    random -= slot.weight;
+    if (random <= 0) {
+      return slot;
+    }
+  }
+  return eligibleSlots[eligibleSlots.length - 1];
+}
+
+/**
+ * Aplica as regras oficiais do Ministério após escolher um vencedor:
+ * - Vencedor: jogo sai da lista (fica espaço em branco) e peso vai para 0.
+ * - Quem estava com peso 0 (recesso do sorteio anterior): peso pula para 1.
+ * - Demais elegíveis (tinham jogo e peso > 0, mas não foram sorteados): peso aumenta em +weightStep.
+ * - Quem estava com vaga vazia e peso > 0: mantém o peso atual (não ganha bônus sem jogo).
+ */
+export function applyDrawResult(
+  state: MinistryState,
+  winnerId: string,
+  targetActiveSlot: ActiveSlotIndex,
+  drawnAtDate: Date = new Date()
+): { nextState: MinistryState; record: DrawRecord } {
+  const eligible = getEligibleSlots(state.slots);
+  const winner = eligible.find((s) => s.id === winnerId);
+  if (!winner) {
+    throw new Error('Vencedor inválido ou inelegível para o sorteio.');
+  }
+
+  const totalWeight = eligible.reduce((sum, s) => sum + s.weight, 0);
+  const chancePercent = totalWeight > 0 ? (winner.weight / totalWeight) * 100 : 0;
+  const step: WeightStep = state.settings.weightStep;
+
+  const nextDecreeNumber =
+    state.history.length > 0
+      ? Math.max(...state.history.map((h) => h.decreeNumber)) + 1
+      : 1;
+
+  const record: DrawRecord = {
+    id: crypto.randomUUID(),
+    decreeNumber: nextDecreeNumber,
+    gameName: winner.gameName.trim(),
+    ...(winner.bannerUrl ? { bannerUrl: winner.bannerUrl } : {}),
+    personName: winner.personName.trim(),
+    slotId: winner.id,
+    activeSlotIndex: targetActiveSlot,
+    drawnAt: drawnAtDate.toISOString(),
+    weightAtDraw: winner.weight,
+    chancePercent: Number(chancePercent.toFixed(1)),
+    totalEligible: eligible.length,
+  };
+
+  const nextSlots: MemberSlot[] = state.slots.map((slot) => {
+    // 1. Vencedor: jogo sai da lista (espaço em branco) e peso vira 0
+    if (slot.id === winner.id) {
+      const { bannerUrl: _removed, ...rest } = slot;
+      return {
+        ...rest,
+        gameName: '',
+        weight: 0,
+      };
+    }
+
+    // 2. Quem estava em recesso (peso 0): no sorteio seguinte pula para 1
+    if (slot.weight === 0) {
+      return {
+        ...slot,
+        weight: 1,
+      };
+    }
+
+    // 3. Quem participou com jogo preenchido e não foi sorteado: soma +weightStep
+    if (slot.gameName.trim().length > 0 && slot.weight > 0) {
+      return {
+        ...slot,
+        weight: Number((slot.weight + step).toFixed(2)),
+      };
+    }
+
+    // 4. Vaga vazia com peso > 0: permanece igual até preencher um jogo
+    return slot;
+  });
+
+  const nextActiveDecreeIds: [string | null, string | null] = [
+    state.activeDecreeIds[0],
+    state.activeDecreeIds[1],
+  ];
+  nextActiveDecreeIds[targetActiveSlot] = record.id;
+
+  const nextState: MinistryState = {
+    ...state,
+    slots: nextSlots,
+    history: [record, ...state.history],
+    activeDecreeIds: nextActiveDecreeIds,
+    updatedAt: Date.now(),
+  };
+
+  return { nextState, record };
+}
+
+export function formatWeight(weight: number): string {
+  return weight.toLocaleString('pt-BR', {
+    minimumFractionDigits: Number.isInteger(weight) ? 0 : 1,
+    maximumFractionDigits: 2,
+  });
+}
+
+export function formatDateBR(isoDate: string): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return date.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+export function addDays(isoDate: string, days: number): Date {
+  const date = new Date(isoDate);
+  const result = new Date(date.getTime());
+  result.setDate(result.getDate() + days);
+  return result;
+}
+
+export function formatExpirationDateBR(isoDate: string, durationDays = 30): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return '';
+  return addDays(isoDate, durationDays).toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+export function getDaysRemaining(isoDate: string, durationDays = 30): number {
+  const end = addDays(isoDate, durationDays);
+  const now = new Date();
+  const diffMs = end.getTime() - now.getTime();
+  return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+}
+
+/**
+ * Calcula a próxima data oficial de sorteio (todo dia 15 e 30).
+ * Em fevereiro, usa o último dia do mês no lugar do dia 30.
+ */
+export function getNextDrawDate(fromDate: Date = new Date()): Date {
+  const year = fromDate.getFullYear();
+  const month = fromDate.getMonth();
+  const day = fromDate.getDate();
+
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const secondDrawDay = Math.min(30, daysInMonth);
+
+  if (day <= 15) {
+    return new Date(year, month, 15);
+  }
+  if (day <= secondDrawDay) {
+    return new Date(year, month, secondDrawDay);
+  }
+  return new Date(year, month + 1, 15);
+}

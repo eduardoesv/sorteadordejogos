@@ -1,0 +1,40 @@
+export type WeightStep = 0.5 | 1;
+
+export type ActiveSlotIndex = 0 | 1;
+
+export interface MemberSlot {
+  id: string;
+  personName: string;
+  gameName: string; // vazio ("") quando sorteado e aguardando novo jogo
+  bannerUrl?: string; // banner automatico do jogo (Steam / CheapShark / Wikipedia)
+  weight: number; // inicia em 1; vira 0 apos sorteio; pula para 1 no sorteio seguinte; cresce +weightStep
+  createdAt: number;
+}
+
+export interface DrawRecord {
+  id: string;
+  decreeNumber: number;
+  gameName: string;
+  bannerUrl?: string;
+  personName: string;
+  slotId: string;
+  activeSlotIndex?: ActiveSlotIndex; // qual das 2 vagas em vigor recebeu este sorteio (0 ou 1)
+  drawnAt: string; // ISO string
+  weightAtDraw: number;
+  chancePercent: number;
+  totalEligible: number;
+}
+
+export interface MinistrySettings {
+  ministryName: string;
+  weightStep: WeightStep;
+  adminPassword: string;
+}
+
+export interface MinistryState {
+  slots: MemberSlot[];
+  history: DrawRecord[];
+  activeDecreeIds: [string | null, string | null]; // IDs dos 2 decretos em vigor (Vaga 1 e Vaga 2)
+  settings: MinistrySettings;
+  updatedAt: number;
+}
