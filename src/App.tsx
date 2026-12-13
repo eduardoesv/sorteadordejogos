@@ -34,7 +34,8 @@ import { DrawModal } from './components/DrawModal';
 import { GameAutocompleteInput } from './components/GameAutocompleteInput';
 import { ManualDecreeModal } from './components/ManualDecreeModal';
 import {
-  ActiveGameMeta,
+  ActiveGameGenres,
+  ActiveGameTopMeta,
   MetacriticBadge,
   PlatformIcons,
 } from './components/PlatformIcons';
@@ -920,24 +921,26 @@ export function App() {
 
                   {/* Details */}
                   <div className="flex flex-1 flex-col justify-between p-4">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0 flex-1">
-                        <h3 className="truncate text-lg font-extrabold tracking-tight text-white">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="min-w-0 truncate text-lg font-extrabold leading-none tracking-tight text-white">
                           {decree.gameName}
                         </h3>
-                        <p className="mt-0.5 text-xs text-slate-300">
+                        <ActiveGameTopMeta meta={decree.gameMeta} />
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-slate-300">
                           Indicado por{' '}
                           <strong className="text-amber-300">
                             {decree.personName}
                           </strong>
                         </p>
-                        <div className="font-mono-code mt-1.5 text-[11px] text-slate-400">
-                          {formatDateBR(decree.drawnAt)} → {expiresAt}
-                        </div>
+                        <ActiveGameGenres meta={decree.gameMeta} />
                       </div>
 
-                      <div className="shrink-0">
-                        <ActiveGameMeta meta={decree.gameMeta} align="right" />
+                      <div className="font-mono-code text-[11px] text-slate-400">
+                        {formatDateBR(decree.drawnAt)} → {expiresAt}
                       </div>
                     </div>
 

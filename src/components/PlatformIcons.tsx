@@ -128,71 +128,64 @@ export function MetacriticBadge({ score }: { score?: number | null }) {
   );
 }
 
-interface ActiveGameMetaProps {
-  meta?: GameMetadata;
-  align?: 'left' | 'right';
-}
-
-export function ActiveGameMeta({ meta, align = 'right' }: ActiveGameMetaProps) {
+export function ActiveGameTopMeta({ meta }: { meta?: GameMetadata }) {
   if (!meta) return null;
 
   const hasAny =
     (meta.platforms && meta.platforms.length > 0) ||
-    (meta.genres && meta.genres.length > 0) ||
     meta.communityRating != null ||
     meta.estimatedPlaytime != null ||
     Boolean(meta.releasedYear);
 
   if (!hasAny) return null;
 
-  const alignClass = align === 'right' ? 'sm:items-end sm:justify-end' : '';
-  const justifyClass = align === 'right' ? 'sm:justify-end' : '';
+  return (
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 text-[11px]">
+      {meta.platforms && meta.platforms.length > 0 && (
+        <PlatformIcons platforms={meta.platforms} size="sm" />
+      )}
+
+      {meta.releasedYear && (
+        <span className="font-mono-code rounded-md bg-slate-800/90 px-2 py-0.5 text-[11px] font-semibold leading-tight text-slate-200 ring-1 ring-white/5">
+          {meta.releasedYear}
+        </span>
+      )}
+
+      {meta.communityRating != null && (
+        <span
+          title="Nota média da comunidade RAWG (0 a 5)"
+          className="font-mono-code inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold leading-tight text-amber-300 ring-1 ring-amber-500/20"
+        >
+          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+          {meta.communityRating.toFixed(1)}/5
+        </span>
+      )}
+
+      {meta.estimatedPlaytime != null && (
+        <span
+          title="Tempo médio estimado (RAWG)"
+          className="font-mono-code inline-flex items-center gap-1 rounded-md bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold leading-tight text-sky-300 ring-1 ring-sky-500/20"
+        >
+          <Clock className="h-3 w-3" />~{meta.estimatedPlaytime}h
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function ActiveGameGenres({ meta }: { meta?: GameMetadata }) {
+  if (!meta?.genres || meta.genres.length === 0) return null;
 
   return (
-    <div className={`flex flex-col gap-2 ${alignClass}`}>
-      <div className={`flex flex-wrap items-center gap-2 text-[11px] ${justifyClass}`}>
-        {meta.platforms && meta.platforms.length > 0 && (
-          <PlatformIcons platforms={meta.platforms} size="sm" />
-        )}
-
-        {meta.releasedYear && (
-          <span className="font-mono-code rounded-md bg-slate-800/90 px-2 py-0.5 text-[11px] font-semibold text-slate-200 ring-1 ring-white/5">
-            {meta.releasedYear}
-          </span>
-        )}
-
-        {meta.communityRating != null && (
-          <span
-            title="Nota média da comunidade RAWG (0 a 5)"
-            className="font-mono-code inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-300 ring-1 ring-amber-500/20"
-          >
-            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-            {meta.communityRating.toFixed(1)}/5
-          </span>
-        )}
-
-        {meta.estimatedPlaytime != null && (
-          <span
-            title="Tempo médio estimado (RAWG)"
-            className="font-mono-code inline-flex items-center gap-1 rounded-md bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300 ring-1 ring-sky-500/20"
-          >
-            <Clock className="h-3 w-3" />~{meta.estimatedPlaytime}h
-          </span>
-        )}
-      </div>
-
-      {meta.genres && meta.genres.length > 0 && (
-        <div className={`flex flex-wrap gap-1.5 ${justifyClass}`}>
-          {meta.genres.map((genre) => (
-            <span
-              key={genre}
-              className="rounded-md border border-slate-700/80 bg-slate-800/75 px-2 py-0.5 text-[10px] font-medium text-slate-300"
-            >
-              {genre}
-            </span>
-          ))}
-        </div>
-      )}
+    <div className="flex flex-wrap items-center justify-end gap-1.5">
+      {meta.genres.map((genre) => (
+        <span
+          key={genre}
+          className="rounded-md border border-slate-700/80 bg-slate-800/75 px-2 py-0.5 text-[10px] font-medium leading-tight text-slate-300"
+        >
+          {genre}
+        </span>
+      ))}
     </div>
   );
 }
