@@ -16,6 +16,7 @@ import {
   Loader2,
   Lock,
   LockOpen,
+  Pin,
   Plus,
   RefreshCw,
   Scale,
@@ -29,6 +30,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { DrawModal } from './components/DrawModal';
 import { GameAutocompleteInput } from './components/GameAutocompleteInput';
+import { ManualDecreeModal } from './components/ManualDecreeModal';
 import { SettingsModal } from './components/SettingsModal';
 import { UnlockModal } from './components/UnlockModal';
 import { fetchGameBanner } from './services/gameBanner';
@@ -94,6 +96,8 @@ export function App() {
   const [drawTargetSlot, setDrawTargetSlot] = useState<ActiveSlotIndex | null>(
     null
   );
+  const [manualTargetSlot, setManualTargetSlot] =
+    useState<ActiveSlotIndex | null>(null);
 
   // Add new participant form
   const [newPerson, setNewPerson] = useState('');
@@ -693,15 +697,26 @@ export function App() {
                     </div>
 
                     {isUnlocked ? (
-                      <button
-                        type="button"
-                        disabled={eligibleSlots.length === 0}
-                        onClick={() => openDrawModalFor(slotIndex)}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow-lg shadow-amber-500/15 transition hover:from-amber-400 hover:to-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <Dices className="h-4 w-4" />
-                        Sortear Vaga {slotIndex + 1}
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={eligibleSlots.length === 0}
+                          onClick={() => openDrawModalFor(slotIndex)}
+                          className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-3.5 py-2.5 text-xs font-extrabold text-slate-950 shadow-lg shadow-amber-500/15 transition hover:from-amber-400 hover:to-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Dices className="h-4 w-4" />
+                          Sortear Vaga {slotIndex + 1}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setManualTargetSlot(slotIndex)}
+                          title="Definir jogo manualmente sem sortear"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-400/35 bg-indigo-500/15 px-3 py-2.5 text-xs font-bold text-indigo-200 transition hover:bg-indigo-500/25"
+                        >
+                          <Pin className="h-3.5 w-3.5" />
+                          Manual
+                        </button>
+                      </div>
                     ) : (
                       <button
                         type="button"
@@ -744,16 +759,25 @@ export function App() {
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0e1629] via-[#0e1629]/25 to-transparent" />
 
                     <div className="absolute inset-x-3 top-2.5 flex items-center justify-between gap-2">
-                      <span
-                        className={`font-mono-code rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm ${
-                          isSlotOne
-                            ? 'bg-amber-500/90 text-slate-950'
-                            : 'bg-emerald-500/90 text-slate-950'
-                        }`}
-                      >
-                        Vaga {slotIndex + 1} • Decreto Nº{' '}
-                        {String(decree.decreeNumber).padStart(2, '0')}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`font-mono-code rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm ${
+                            isSlotOne
+                              ? 'bg-amber-500/90 text-slate-950'
+                              : 'bg-emerald-500/90 text-slate-950'
+                          }`}
+                        >
+                          Vaga {slotIndex + 1} • Decreto Nº{' '}
+                          {String(decree.decreeNumber).padStart(2, '0')}
+                        </span>
+
+                        {decree.isManual && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-indigo-300/40 bg-indigo-600/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
+                            <Pin className="h-2.5 w-2.5" />
+                            Manual
+                          </span>
+                        )}
+                      </div>
 
                       {isUnlocked && (
                         <button
@@ -790,15 +814,26 @@ export function App() {
                     </div>
 
                     {isUnlocked && (
-                      <button
-                        type="button"
-                        disabled={eligibleSlots.length === 0}
-                        onClick={() => openDrawModalFor(slotIndex)}
-                        className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-md shadow-amber-500/15 transition hover:from-amber-400 hover:to-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <Dices className="h-4 w-4" />
-                        Sortear Vaga {slotIndex + 1}
-                      </button>
+                      <div className="mt-3.5 flex gap-2">
+                        <button
+                          type="button"
+                          disabled={eligibleSlots.length === 0}
+                          onClick={() => openDrawModalFor(slotIndex)}
+                          className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-md shadow-amber-500/15 transition hover:from-amber-400 hover:to-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Dices className="h-4 w-4" />
+                          Sortear Vaga {slotIndex + 1}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setManualTargetSlot(slotIndex)}
+                          title="Definir jogo manualmente sem sortear"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-400/35 bg-indigo-500/15 px-3 py-2 text-xs font-bold text-indigo-200 transition hover:bg-indigo-500/25"
+                        >
+                          <Pin className="h-3.5 w-3.5" />
+                          Manual
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -1438,6 +1473,12 @@ export function App() {
                               Vaga {activeIdx + 1}
                             </span>
                           )}
+                          {item.isManual && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-indigo-400/35 bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-300">
+                              <Pin className="h-2.5 w-2.5" />
+                              Manual
+                            </span>
+                          )}
                         </div>
 
                         {isUnlocked && (
@@ -1483,7 +1524,9 @@ export function App() {
                           {formatExpirationDateBR(item.drawnAt, 30)}
                         </span>
                         <span className="font-mono-code whitespace-nowrap text-[10px] text-slate-500">
-                          Peso {formatWeight(item.weightAtDraw)} ({item.chancePercent}%)
+                          {item.isManual
+                            ? 'Escolha manual'
+                            : `Peso ${formatWeight(item.weightAtDraw)} (${item.chancePercent}%)`}
                         </span>
                       </div>
                     </div>
@@ -1524,6 +1567,15 @@ export function App() {
             setShowDrawModal(false);
             setDrawTargetSlot(null);
           }}
+        />
+      )}
+
+      {manualTargetSlot !== null && isUnlocked && (
+        <ManualDecreeModal
+          state={state}
+          targetSlot={manualTargetSlot}
+          onCommitManual={persistState}
+          onClose={() => setManualTargetSlot(null)}
         />
       )}
     </div>

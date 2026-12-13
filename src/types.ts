@@ -19,6 +19,7 @@ export interface DrawRecord {
   personName: string;
   slotId: string;
   activeSlotIndex?: ActiveSlotIndex; // qual das 2 vagas em vigor recebeu este sorteio (0 ou 1)
+  isManual?: boolean; // true quando o jogo foi definido manualmente em vez de sorteado
   drawnAt: string; // ISO string
   weightAtDraw: number;
   chancePercent: number;
