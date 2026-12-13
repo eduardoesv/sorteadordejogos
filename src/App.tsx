@@ -16,12 +16,14 @@ import {
   Loader2,
   Lock,
   LockOpen,
+  MessageSquareText,
   Pin,
   Plus,
   RefreshCw,
   Scale,
   Settings,
   Sparkles,
+  Star,
   Trash2,
   Trophy,
   UserPlus,
@@ -31,6 +33,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { DrawModal } from './components/DrawModal';
 import { GameAutocompleteInput } from './components/GameAutocompleteInput';
 import { ManualDecreeModal } from './components/ManualDecreeModal';
+import { ReviewModal } from './components/ReviewModal';
 import { SettingsModal } from './components/SettingsModal';
 import { UnlockModal } from './components/UnlockModal';
 import { fetchGameBanner } from './services/gameBanner';
@@ -42,6 +45,7 @@ import {
 import type {
   ActiveSlotIndex,
   DrawRecord,
+  GameReview,
   MemberSlot,
   MinistrySettings,
   MinistryState,
@@ -49,10 +53,13 @@ import type {
 import {
   formatDateBR,
   formatExpirationDateBR,
+  formatHours,
+  formatRating,
   formatWeight,
   getDaysRemaining,
   getEligibleSlots,
   getNextDrawDate,
+  getReviewStats,
   getSlotChancePercent,
   isSlotEligible,
 } from './utils/raffle';
@@ -98,6 +105,7 @@ export function App() {
   );
   const [manualTargetSlot, setManualTargetSlot] =
     useState<ActiveSlotIndex | null>(null);
+  const [reviewRecordId, setReviewRecordId] = useState<string | null>(null);
 
   // Add new participant form
   const [newPerson, setNewPerson] = useState('');
@@ -485,6 +493,55 @@ export function App() {
     await persistState({
       ...state,
       settings,
+    });
+  };
+
+  const activeReviewRecord = useMemo(
+    () =>
+      reviewRecordId && state
+        ? (state.history.find((h) => h.id === reviewRecordId) ?? null)
+        : null,
+    [reviewRecordId, state]
+  );
+
+  const participantNames = useMemo(
+    () =>
+      state
+        ? Array.from(
+            new Set(state.slots.map((s) => s.personName.trim()).filter(Boolean))
+          )
+        : [],
+    [state]
+  );
+
+  const handleAddReview = async (recordId: string, review: GameReview) => {
+    const current = stateRef.current ?? state;
+    if (!current) return;
+
+    await persistState({
+      ...current,
+      history: current.history.map((h) =>
+        h.id === recordId
+          ? { ...h, reviews: [review, ...(h.reviews ?? [])] }
+          : h
+      ),
+    });
+  };
+
+  const handleDeleteReview = async (recordId: string, reviewId: string) => {
+    const current = stateRef.current ?? state;
+    if (!current || !isUnlocked) return;
+
+    await persistState({
+      ...current,
+      history: current.history.map((h) =>
+        h.id === recordId
+          ? {
+              ...h,
+              reviews: (h.reviews ?? []).filter((r) => r.id !== reviewId),
+            }
+          : h
+      ),
     });
   };
 
@@ -1458,6 +1515,7 @@ export function App() {
               <div className="space-y-2.5">
                 {state.history.map((item) => {
                   const activeIdx = activeSlotByRecordId.get(item.id);
+                  const reviewStats = getReviewStats(item.reviews);
                   return (
                     <div
                       key={item.id}
@@ -1495,27 +1553,61 @@ export function App() {
                         )}
                       </div>
 
-                      <div className="mt-2 flex items-center gap-2.5">
-                        {item.bannerUrl && (
-                          <img
-                            src={item.bannerUrl}
-                            alt={item.gameName}
-                            loading="lazy"
-                            className="h-10 w-18 shrink-0 rounded-md object-cover ring-1 ring-white/10"
-                          />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <h3 className="truncate text-sm font-bold text-white">
-                            {item.gameName}
-                          </h3>
-                          <p className="truncate text-[11px] text-slate-400">
-                            Por{' '}
-                            <strong className="text-slate-200">
-                              {item.personName}
-                            </strong>
-                          </p>
+                      <div className="mt-2 flex items-center justify-between gap-2.5">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          {item.bannerUrl && (
+                            <img
+                              src={item.bannerUrl}
+                              alt={item.gameName}
+                              loading="lazy"
+                              className="h-10 w-18 shrink-0 rounded-md object-cover ring-1 ring-white/10"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <h3 className="truncate text-sm font-bold text-white">
+                              {item.gameName}
+                            </h3>
+                            <p className="truncate text-[11px] text-slate-400">
+                              Por{' '}
+                              <strong className="text-slate-200">
+                                {item.personName}
+                              </strong>
+                            </p>
+                          </div>
                         </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setReviewRecordId(item.id)}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-bold text-amber-300 transition hover:bg-amber-500/20"
+                        >
+                          <MessageSquareText className="h-3.5 w-3.5" />
+                          <span>
+                            Reviews
+                            {reviewStats.count > 0
+                              ? ` (${reviewStats.count})`
+                              : ''}
+                          </span>
+                        </button>
                       </div>
+
+                      {(reviewStats.avgRating !== null ||
+                        reviewStats.avgHours !== null) && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                          {reviewStats.avgRating !== null && (
+                            <span className="font-mono-code inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 font-bold text-amber-300">
+                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                              {formatRating(reviewStats.avgRating)}/10
+                            </span>
+                          )}
+                          {reviewStats.avgHours !== null && (
+                            <span className="font-mono-code inline-flex items-center gap-1 rounded-md bg-sky-500/10 px-2 py-0.5 font-semibold text-sky-300">
+                              <Clock className="h-3 w-3" />
+                              Média {formatHours(reviewStats.avgHours)}
+                            </span>
+                          )}
+                        </div>
+                      )}
 
                       <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2 text-[11px]">
                         <span className="font-mono-code inline-flex items-center gap-1 whitespace-nowrap text-slate-400">
@@ -1576,6 +1668,17 @@ export function App() {
           targetSlot={manualTargetSlot}
           onCommitManual={persistState}
           onClose={() => setManualTargetSlot(null)}
+        />
+      )}
+
+      {activeReviewRecord && (
+        <ReviewModal
+          record={activeReviewRecord}
+          participantNames={participantNames}
+          isUnlocked={isUnlocked}
+          onAddReview={handleAddReview}
+          onDeleteReview={handleDeleteReview}
+          onClose={() => setReviewRecordId(null)}
         />
       )}
     </div>

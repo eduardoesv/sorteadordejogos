@@ -1,6 +1,7 @@
 import type {
   ActiveSlotIndex,
   DrawRecord,
+  GameReview,
   MemberSlot,
   MinistryState,
   WeightStep,
@@ -191,4 +192,55 @@ export function getNextDrawDate(fromDate: Date = new Date()): Date {
     return new Date(year, month, secondDrawDay);
   }
   return new Date(year, month + 1, 15);
+}
+
+export interface ReviewStats {
+  count: number;
+  avgRating: number | null;
+  ratedCount: number;
+  avgHours: number | null;
+  hoursCount: number;
+}
+
+export function getReviewStats(reviews?: GameReview[]): ReviewStats {
+  const list = Array.isArray(reviews) ? reviews : [];
+  const rated = list.filter(
+    (r) => typeof r.rating === 'number' && Number.isFinite(r.rating)
+  );
+  const withHours = list.filter(
+    (r) => typeof r.hoursPlayed === 'number' && Number.isFinite(r.hoursPlayed)
+  );
+
+  const avgRating =
+    rated.length > 0
+      ? rated.reduce((sum, r) => sum + (r.rating as number), 0) / rated.length
+      : null;
+
+  const avgHours =
+    withHours.length > 0
+      ? withHours.reduce((sum, r) => sum + (r.hoursPlayed as number), 0) /
+        withHours.length
+      : null;
+
+  return {
+    count: list.length,
+    avgRating,
+    ratedCount: rated.length,
+    avgHours,
+    hoursCount: withHours.length,
+  };
+}
+
+export function formatRating(rating: number): string {
+  return rating.toLocaleString('pt-BR', {
+    minimumFractionDigits: Number.isInteger(rating) ? 0 : 1,
+    maximumFractionDigits: 1,
+  });
+}
+
+export function formatHours(hours: number): string {
+  return `${hours.toLocaleString('pt-BR', {
+    minimumFractionDigits: Number.isInteger(hours) ? 0 : 1,
+    maximumFractionDigits: 1,
+  })}h`;
 }

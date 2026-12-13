@@ -11,6 +11,15 @@ export interface MemberSlot {
   createdAt: number;
 }
 
+export interface GameReview {
+  id: string;
+  authorName: string;
+  rating: number | null; // 0 a 10; null quando deixada em branco (nao entra na media)
+  hoursPlayed: number | null; // em horas; null quando deixado em branco
+  comment: string;
+  createdAt: string; // ISO string
+}
+
 export interface DrawRecord {
   id: string;
   decreeNumber: number;
@@ -24,6 +33,7 @@ export interface DrawRecord {
   weightAtDraw: number;
   chancePercent: number;
   totalEligible: number;
+  reviews?: GameReview[];
 }
 
 export interface MinistrySettings {
